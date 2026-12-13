@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<policyconfig>
+  <action id="io.github.samsung_linux_control.set-charge-limit">
+    <description>Change the battery charge limit</description>
+    <description xml:lang="pt_BR">Alterar o limite de carga da bateria</description>
+    <message>Authenticate to change the Galaxy Book charge limit</message>
+    <message xml:lang="pt_BR">Autentique-se para alterar o limite de carga do Galaxy Book</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+  <action id="io.github.samsung_linux_control.set-platform-profile">
+    <description>Change the Galaxy Book power profile</description>
+    <description xml:lang="pt_BR">Alterar o perfil de energia do Galaxy Book</description>
+    <message>Authenticate to change the power profile</message>
+    <message xml:lang="pt_BR">Autentique-se para alterar o perfil de energia</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+  <action id="io.github.samsung_linux_control.set-power-on-lid-open">
+    <description>Change the power-on-when-lid-opens setting</description>
+    <description xml:lang="pt_BR">Alterar a opção de ligar ao abrir a tampa</description>
+    <message>Authenticate to change the power-on-when-lid-opens setting</message>
+    <message xml:lang="pt_BR">Autentique-se para alterar a opção de ligar ao abrir a tampa</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+  <action id="io.github.samsung_linux_control.set-block-recording">
+    <description>Block or allow the camera and microphone</description>
+    <description xml:lang="pt_BR">Bloquear ou permitir câmera e microfone</description>
+    <message>Authenticate to change the camera and microphone setting</message>
+    <message xml:lang="pt_BR">Autentique-se para alterar o bloqueio de câmera e microfone</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+  <action id="io.github.samsung_linux_control.set-usb-charging">
+    <description>Change USB charging during low-power states</description>
+    <description xml:lang="pt_BR">Alterar o carregamento USB durante baixo consumo</description>
+    <message>Authenticate to change USB charging</message>
+    <message xml:lang="pt_BR">Autentique-se para alterar o carregamento USB</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+  <action id="io.github.samsung_linux_control.set-keyboard-backlight">
+    <description>Change the keyboard backlight brightness</description>
+    <description xml:lang="pt_BR">Alterar a intensidade da luz do teclado</description>
+    <message>Authenticate to change the keyboard backlight</message>
+    <message xml:lang="pt_BR">Autentique-se para alterar a luz do teclado</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

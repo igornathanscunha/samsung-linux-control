@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=io.github.samsung_linux_control
+Exec=/usr/libexec/battery-service
+User=root

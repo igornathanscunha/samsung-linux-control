@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Samsung Linux Control
+Comment=Controles para notebooks Samsung Galaxy Book
+Type=Application
+Exec=samsung-linux-control
+Icon=battery-symbolic
+Terminal=false
+NoDisplay=true
+Categories=System;
+Keywords=COSMIC
+X-CosmicApplet=true
+X-CosmicHoverPopup=Auto

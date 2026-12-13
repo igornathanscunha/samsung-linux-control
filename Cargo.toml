@@ -1,0 +1,22 @@
+[package]
+name = "samsung-linux-control"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+libcosmic = { git = "https://github.com/pop-os/libcosmic.git", features = [
+    "applet",
+    "applet-token",
+    "dbus-config",
+    "multi-window",
+    "tokio",
+    "wayland",
+    "winit",
+] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+zbus = { version = "6.6", default-features = false, features = [
+    "proxy",
+    "service",
+    "tokio-multithread",
+] }
+zbus_polkit = { version = "6.0", default-features = false, features = ["tokio"] }
