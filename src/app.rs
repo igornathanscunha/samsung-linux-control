@@ -305,6 +305,42 @@ fn slider_class(disabled: bool) -> cosmic::theme::style::iced::Slider {
     }
 }
 
+fn charge_limit_slider_class(disabled: bool) -> cosmic::theme::style::iced::Slider {
+    use cosmic::iced::widget::slider::{HandleShape, Status, Style};
+
+    fn style(theme: &cosmic::theme::Theme, status: Status, disabled: bool) -> Style {
+        let mut style = <cosmic::theme::Theme as cosmic::iced::widget::slider::Catalog>::style(
+            theme,
+            &cosmic::theme::style::iced::Slider::Standard,
+            status,
+        );
+        let rail_color = style.rail.backgrounds.1;
+        style.rail.backgrounds = (rail_color, rail_color);
+        style.rail.width = 6.0;
+        style.rail.border.radius = 3.0.into();
+        style.handle.shape = HandleShape::Circle { radius: 9.0 };
+        style.handle.background =
+            cosmic::iced::Background::Color(theme.current_container().component.base.into());
+        style.handle.border_color = theme.cosmic().accent.base.into();
+        style.handle.border_width = 2.0;
+
+        if disabled {
+            style.rail.backgrounds.0 = style.rail.backgrounds.0.scale_alpha(0.35);
+            style.rail.backgrounds.1 = style.rail.backgrounds.1.scale_alpha(0.35);
+            style.handle.background = style.handle.background.scale_alpha(0.35);
+            style.handle.border_color = style.handle.border_color.scale_alpha(0.35);
+        }
+
+        style
+    }
+
+    cosmic::theme::style::iced::Slider::Custom {
+        active: Rc::new(move |theme| style(theme, Status::Active, disabled)),
+        hovered: Rc::new(move |theme| style(theme, Status::Hovered, disabled)),
+        dragging: Rc::new(move |theme| style(theme, Status::Dragged, disabled)),
+    }
+}
+
 fn update_selected_percent(limit: &mut BatteryLimit, percent: u8) {
     if !limit.disabled {
         limit.selected_percent = percent.clamp(80, 95);
@@ -1483,16 +1519,60 @@ impl cosmic::Application for AppModel {
                     )
                     .step(1.0_f32)
                     .width(Length::Fill)
-                    .class(slider_class(limit.disabled));
+                    .class(charge_limit_slider_class(limit.disabled));
 
-                    let controls = widget::Column::new().spacing(4).width(Length::Fill).push(
-                        widget::Row::new()
-                            .spacing(8)
-                            .align_y(cosmic::iced::Alignment::Center)
-                            .width(Length::Fill)
-                            .push(slider)
-                            .push(widget::text(format!("{}%", limit.selected_percent))),
-                    );
+                    let scale_labels = widget::Row::new()
+                        .align_y(cosmic::iced::Alignment::Center)
+                        .width(Length::Fill)
+                        .push(widget::text("80%"))
+                        .push(widget::space().width(Length::Fill))
+                        .push(widget::text("85%"))
+                        .push(widget::space().width(Length::Fill))
+                        .push(widget::text("90%"))
+                        .push(widget::space().width(Length::Fill))
+                        .push(widget::text("95%"));
+                    let marker = || {
+                        widget::container(widget::space())
+                            .width(Length::Fixed(5.0))
+                            .height(Length::Fixed(5.0))
+                            .class(cosmic::theme::Container::custom(|theme| {
+                                cosmic::iced::widget::container::Style {
+                                    background: Some(cosmic::iced::Background::Color(
+                                        theme.cosmic().palette.neutral_5.into(),
+                                    )),
+                                    border: cosmic::iced::Border {
+                                        radius: 3.0.into(),
+                                        ..Default::default()
+                                    },
+                                    ..Default::default()
+                                }
+                            }))
+                    };
+                    let scale_markers = widget::Row::new()
+                        .align_y(cosmic::iced::Alignment::Center)
+                        .width(Length::Fill)
+                        .push(marker())
+                        .push(widget::space().width(Length::Fill))
+                        .push(marker())
+                        .push(widget::space().width(Length::Fill))
+                        .push(marker())
+                        .push(widget::space().width(Length::Fill))
+                        .push(marker());
+                    let slider = cosmic::iced::widget::Stack::new()
+                        .push(slider)
+                        .push(
+                            widget::container(scale_markers)
+                                .width(Length::Fill)
+                                .height(Length::Fill)
+                                .align_y(cosmic::iced::alignment::Vertical::Center),
+                        )
+                        .width(Length::Fill)
+                        .height(Length::Fixed(26.0));
+                    let controls = widget::Column::new()
+                        .spacing(2)
+                        .width(Length::Fill)
+                        .push(slider)
+                        .push(widget::container(scale_labels).width(Length::Fill));
                     content = content.push(controls);
 
                     let target = if limit.disabled {
