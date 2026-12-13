@@ -172,11 +172,107 @@ impl BatteryStatus {
     }
 }
 
-fn battery_limit_label(percent: u8, language: Language) -> String {
-    if percent == 100 {
-        text(language, "Desativado", "Disabled").to_owned()
-    } else {
-        format!("{percent}%")
+fn charge_limit_tile_label(percent: u8, language: Language) -> String {
+    format!(
+        "{} · {percent}%",
+        text(language, "Limite de carga", "Charge limit")
+    )
+}
+
+fn toggle_tile(
+    language: Language,
+    title: String,
+    active: bool,
+    applying: bool,
+    icon_name: &str,
+    on_press: Message,
+) -> Element<'static, Message> {
+    let mut content = widget::Column::new()
+        .align_x(cosmic::iced::Alignment::Center)
+        .spacing(4)
+        .width(Length::Fill)
+        .push(widget::icon::from_name(icon_name).size(26).icon())
+        .push(
+            widget::text(title)
+                .width(Length::Fill)
+                .align_x(cosmic::iced::alignment::Horizontal::Center),
+        );
+    if applying {
+        content = content.push(
+            widget::text(text(language, "Aplicando...", "Applying..."))
+                .align_x(cosmic::iced::alignment::Horizontal::Center),
+        );
+    }
+    let content = widget::container(content)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .align_x(cosmic::iced::alignment::Horizontal::Center)
+        .align_y(cosmic::iced::alignment::Vertical::Center);
+
+    widget::button::custom(content)
+        .width(Length::Fill)
+        .height(Length::Fixed(96.0))
+        .padding(8)
+        .class(if active {
+            cosmic::widget::button::ButtonClass::Suggested
+        } else {
+            cosmic::widget::button::ButtonClass::Standard
+        })
+        .on_press_maybe((!applying).then_some(on_press))
+        .into()
+}
+
+struct SettingsList<'a, Message> {
+    items: Vec<Element<'a, Message>>,
+}
+
+impl<'a, Message: 'static> SettingsList<'a, Message> {
+    fn new() -> Self {
+        Self { items: Vec::new() }
+    }
+
+    fn push(mut self, item: impl Into<Element<'a, Message>>) -> Self {
+        self.items.push(item.into());
+        self
+    }
+
+    fn into_element(self) -> Element<'a, Message> {
+        let spacing = cosmic::theme::spacing();
+        let item_padding = [spacing.space_xxs, spacing.space_m];
+        let mut column = widget::Column::with_capacity(self.items.len().saturating_mul(2));
+
+        for (index, item) in self.items.into_iter().enumerate() {
+            if index > 0 {
+                let divider = widget::divider::horizontal::default().class(
+                    cosmic::theme::Rule::custom(|theme| cosmic::iced::widget::rule::Style {
+                        color: theme.current_container().component.base.into(),
+                        radius: 0.0.into(),
+                        fill_mode: cosmic::iced::widget::rule::FillMode::Full,
+                        snap: true,
+                    }),
+                );
+                column = column.push(
+                    widget::container(divider)
+                        .padding([0, 0])
+                        .width(Length::Fill),
+                );
+            }
+
+            let row = widget::Row::new()
+                .push(widget::container(item))
+                .push(widget::space().height(32))
+                .align_y(cosmic::iced::Alignment::Center)
+                .width(Length::Fill);
+            column = column.push(
+                widget::container(row)
+                    .padding(item_padding)
+                    .width(Length::Fill),
+            );
+        }
+
+        widget::container(column)
+            .class(cosmic::theme::Container::List)
+            .into()
     }
 }
 
@@ -1118,12 +1214,12 @@ impl cosmic::Application for AppModel {
                     .width(Length::Fixed(140.0))
                     .into()
                 };
-                widget::list_column().add(widget::settings::item(
+                SettingsList::new().push(widget::settings::item(
                     text(self.language, "Perfil de energia", "Power profile"),
                     control,
                 ))
             }
-            ProfileStatus::Unavailable => widget::list_column().add(widget::settings::item(
+            ProfileStatus::Unavailable => SettingsList::new().push(widget::settings::item(
                 text(self.language, "Perfis de energia", "Power profiles"),
                 widget::text(text(
                     self.language,
@@ -1131,7 +1227,7 @@ impl cosmic::Application for AppModel {
                     "Not available on this system",
                 )),
             )),
-            ProfileStatus::Error(error) => widget::list_column().add(widget::settings::item(
+            ProfileStatus::Error(error) => SettingsList::new().push(widget::settings::item(
                 text(
                     self.language,
                     "Erro ao consultar perfis",
@@ -1142,7 +1238,7 @@ impl cosmic::Application for AppModel {
         };
 
         if let Some(error) = &self.profile_error {
-            content = content.add(widget::settings::item(
+            content = content.push(widget::settings::item(
                 text(
                     self.language,
                     "Falha ao alterar perfil",
@@ -1152,27 +1248,99 @@ impl cosmic::Application for AppModel {
             ));
         }
 
-        match &self.lid_open_status {
-            LidOpenStatus::Available(enabled) => {
-                let control: Element<'_, Message> = if self.lid_open_applying {
-                    widget::text(text(self.language, "Aplicando...", "Applying...")).into()
-                } else {
-                    widget::toggler(*enabled)
-                        .on_toggle(Message::LidOpenSettingChanged)
-                        .into()
-                };
-                content = content.add(widget::settings::item(
-                    text(
-                        self.language,
-                        "Ligar ao abrir a tampa",
-                        "Power on when lid opens",
-                    ),
-                    control,
-                ));
+        let mut toggle_tiles = Vec::<Element<'static, Message>>::new();
+        if let LidOpenStatus::Available(enabled) = &self.lid_open_status {
+            let enabled = *enabled;
+            toggle_tiles.push(toggle_tile(
+                self.language,
+                text(
+                    self.language,
+                    "Ligar ao abrir a tampa",
+                    "Power on when lid opens",
+                )
+                .to_owned(),
+                enabled,
+                self.lid_open_applying,
+                "computer-symbolic",
+                Message::LidOpenSettingChanged(!enabled),
+            ));
+        }
+        if let BlockRecordingStatus::Available(blocked) = &self.block_recording_status {
+            let blocked = *blocked;
+            toggle_tiles.push(toggle_tile(
+                self.language,
+                text(
+                    self.language,
+                    "Bloquear câmera e microfone",
+                    "Block camera and microphone",
+                )
+                .to_owned(),
+                blocked,
+                self.block_recording_applying,
+                "camera-web-symbolic",
+                Message::BlockRecordingChanged(!blocked),
+            ));
+        }
+        if let UsbChargingStatus::Available(enabled) = &self.usb_charging_status {
+            let enabled = *enabled;
+            toggle_tiles.push(toggle_tile(
+                self.language,
+                text(self.language, "Carregamento USB", "USB charging").to_owned(),
+                enabled,
+                self.usb_charging_applying,
+                "drive-harddisk-usb-symbolic",
+                Message::UsbChargingChanged(!enabled),
+            ));
+        }
+        if let BatteryStatus::Available(limits) = &self.battery_status {
+            for limit in limits {
+                let battery = limit.name.clone();
+                let active = !limit.disabled;
+                let tile = toggle_tile(
+                    self.language,
+                    charge_limit_tile_label(limit.percent, self.language),
+                    active,
+                    limit.applying,
+                    "battery-symbolic",
+                    Message::ChargeLimitDisabledChanged(battery.clone(), active),
+                );
+                toggle_tiles.push(
+                    widget::tooltip(
+                        tile,
+                        widget::text(format!(
+                            "{}: {battery}",
+                            text(self.language, "Bateria", "Battery")
+                        )),
+                        widget::tooltip::Position::Top,
+                    )
+                    .into(),
+                );
             }
+        }
+
+        let mut toggle_tiles = toggle_tiles.into_iter();
+        while let Some(first) = toggle_tiles.next() {
+            let row = if let Some(second) = toggle_tiles.next() {
+                widget::Row::new()
+                    .spacing(8)
+                    .width(Length::Fill)
+                    .push(first)
+                    .push(second)
+            } else {
+                widget::Row::new()
+                    .spacing(8)
+                    .width(Length::Fill)
+                    .push(first)
+                    .push(widget::space::horizontal())
+            };
+            content = content.push(row);
+        }
+
+        match &self.lid_open_status {
+            LidOpenStatus::Available(_) => {}
             LidOpenStatus::Unavailable => {}
             LidOpenStatus::Error(error) => {
-                content = content.add(widget::settings::item(
+                content = content.push(widget::settings::item(
                     text(
                         self.language,
                         "Erro ao consultar opção da tampa",
@@ -1184,7 +1352,7 @@ impl cosmic::Application for AppModel {
         }
 
         if let Some(error) = &self.lid_open_error {
-            content = content.add(widget::settings::item(
+            content = content.push(widget::settings::item(
                 text(
                     self.language,
                     "Falha ao alterar opção da tampa",
@@ -1195,35 +1363,10 @@ impl cosmic::Application for AppModel {
         }
 
         match &self.block_recording_status {
-            BlockRecordingStatus::Available(blocked) => {
-                let control: Element<'_, Message> = if self.block_recording_applying {
-                    widget::text(text(self.language, "Aplicando...", "Applying...")).into()
-                } else {
-                    let toggler =
-                        widget::toggler(*blocked).on_toggle(Message::BlockRecordingChanged);
-                    widget::tooltip(
-                        toggler,
-                        widget::text(text(
-                            self.language,
-                            "Bloqueia o acesso à câmera e ao microfone",
-                            "Blocks access to the camera and microphone",
-                        )),
-                        widget::tooltip::Position::Top,
-                    )
-                    .into()
-                };
-                content = content.add(widget::settings::item(
-                    text(
-                        self.language,
-                        "Bloquear câmera e microfone",
-                        "Block camera and microphone",
-                    ),
-                    control,
-                ));
-            }
+            BlockRecordingStatus::Available(_) => {}
             BlockRecordingStatus::Unavailable => {}
             BlockRecordingStatus::Error(error) => {
-                content = content.add(widget::settings::item(
+                content = content.push(widget::settings::item(
                     text(
                         self.language,
                         "Erro ao consultar bloqueio de gravação",
@@ -1235,7 +1378,7 @@ impl cosmic::Application for AppModel {
         }
 
         if let Some(error) = &self.block_recording_error {
-            content = content.add(widget::settings::item(
+            content = content.push(widget::settings::item(
                 text(
                     self.language,
                     "Falha ao alterar bloqueio de gravação",
@@ -1246,32 +1389,10 @@ impl cosmic::Application for AppModel {
         }
 
         match &self.usb_charging_status {
-            UsbChargingStatus::Available(enabled) => {
-                let control: Element<'_, Message> = if self.usb_charging_applying {
-                    widget::text(text(self.language, "Aplicando...", "Applying...")).into()
-                } else {
-                    let toggler = widget::toggler(*enabled).on_toggle(Message::UsbChargingChanged);
-                    widget::tooltip(
-                        toggler,
-                        widget::text(
-                            text(
-                                self.language,
-                                "Mantém as portas USB alimentadas durante baixo consumo ou desligamento",
-                                "Keeps USB ports powered during low-power states or shutdown",
-                            ),
-                        ),
-                        widget::tooltip::Position::Top,
-                    )
-                    .into()
-                };
-                content = content.add(widget::settings::item(
-                    text(self.language, "Carregamento USB", "USB charging"),
-                    control,
-                ));
-            }
+            UsbChargingStatus::Available(_) => {}
             UsbChargingStatus::Unavailable => {}
             UsbChargingStatus::Error(error) => {
-                content = content.add(widget::settings::item(
+                content = content.push(widget::settings::item(
                     text(
                         self.language,
                         "Erro ao consultar carregamento USB",
@@ -1283,7 +1404,7 @@ impl cosmic::Application for AppModel {
         }
 
         if let Some(error) = &self.usb_charging_error {
-            content = content.add(widget::settings::item(
+            content = content.push(widget::settings::item(
                 text(
                     self.language,
                     "Falha ao alterar carregamento USB",
@@ -1323,11 +1444,11 @@ impl cosmic::Application for AppModel {
                         text(self.language, "Intensidade", "Brightness"),
                         button,
                     ));
-                content = content.add(controls);
+                content = content.push(controls);
             }
             KeyboardBacklightStatus::Unavailable => {}
             KeyboardBacklightStatus::Error(error) => {
-                content = content.add(widget::settings::item(
+                content = content.push(widget::settings::item(
                     text(
                         self.language,
                         "Erro ao consultar luz do teclado",
@@ -1339,7 +1460,7 @@ impl cosmic::Application for AppModel {
         }
 
         if let Some(error) = &self.keyboard_backlight_error {
-            content = content.add(widget::settings::item(
+            content = content.push(widget::settings::item(
                 text(
                     self.language,
                     "Falha ao alterar luz do teclado",
@@ -1352,18 +1473,6 @@ impl cosmic::Application for AppModel {
         match &self.battery_status {
             BatteryStatus::Available(limits) => {
                 for limit in limits {
-                    content = content.add(widget::settings::item(
-                        text(self.language, "Limite atual", "Current limit"),
-                        widget::tooltip(
-                            widget::text(battery_limit_label(limit.percent, self.language)),
-                            widget::text(format!(
-                                "{}: {}",
-                                text(self.language, "Bateria", "Battery"),
-                                limit.name
-                            )),
-                            widget::tooltip::Position::Bottom,
-                        ),
-                    ));
                     let battery = limit.name.clone();
                     let slider = widget::slider(
                         80.0..=95.0,
@@ -1376,43 +1485,15 @@ impl cosmic::Application for AppModel {
                     .width(Length::Fill)
                     .class(slider_class(limit.disabled));
 
-                    let battery = limit.name.clone();
-                    let toggler = widget::toggler(!limit.disabled).on_toggle(move |enabled| {
-                        Message::ChargeLimitDisabledChanged(battery.clone(), !enabled)
-                    });
-                    let toggler = widget::tooltip(
-                        toggler,
-                        widget::text(if limit.disabled {
-                            text(
-                                self.language,
-                                "Ativar limite de carga",
-                                "Enable charge limit",
-                            )
-                        } else {
-                            text(
-                                self.language,
-                                "Desativar limite de carga",
-                                "Disable charge limit",
-                            )
-                        }),
-                        widget::tooltip::Position::Top,
+                    let controls = widget::Column::new().spacing(4).width(Length::Fill).push(
+                        widget::Row::new()
+                            .spacing(8)
+                            .align_y(cosmic::iced::Alignment::Center)
+                            .width(Length::Fill)
+                            .push(slider)
+                            .push(widget::text(format!("{}%", limit.selected_percent))),
                     );
-                    let controls = widget::Column::new()
-                        .spacing(4)
-                        .width(Length::Fill)
-                        .push(widget::settings::item(
-                            text(self.language, "Limite de carregamento", "Charge limit"),
-                            toggler,
-                        ))
-                        .push(
-                            widget::Row::new()
-                                .spacing(8)
-                                .align_y(cosmic::iced::Alignment::Center)
-                                .width(Length::Fill)
-                                .push(slider)
-                                .push(widget::text(format!("{}%", limit.selected_percent))),
-                        );
-                    content = content.add(controls);
+                    content = content.push(controls);
 
                     let target = if limit.disabled {
                         100
@@ -1431,14 +1512,14 @@ impl cosmic::Application for AppModel {
                             "No changes",
                         ))
                     };
-                    content = content.add(widget::settings::item(
+                    content = content.push(widget::settings::item(
                         text(self.language, "Alteração", "Apply changes"),
                         button,
                     ));
                 }
             }
             BatteryStatus::Unavailable => {
-                content = content.add(widget::settings::item(
+                content = content.push(widget::settings::item(
                     text(self.language, "Limite de carga", "Charge limit"),
                     widget::text(text(
                         self.language,
@@ -1448,7 +1529,7 @@ impl cosmic::Application for AppModel {
                 ));
             }
             BatteryStatus::Error(error) => {
-                content = content.add(widget::settings::item(
+                content = content.push(widget::settings::item(
                     text(
                         self.language,
                         "Erro ao consultar limite de carga",
@@ -1460,7 +1541,7 @@ impl cosmic::Application for AppModel {
         }
 
         if let Some(error) = &self.battery_error {
-            content = content.add(widget::settings::item(
+            content = content.push(widget::settings::item(
                 text(
                     self.language,
                     "Falha ao alterar limite",
@@ -1470,13 +1551,16 @@ impl cosmic::Application for AppModel {
             ));
         }
         if let Some(error) = &self.language_error {
-            content = content.add(widget::settings::item(
+            content = content.push(widget::settings::item(
                 text(self.language, "Idioma", "Language"),
                 widget::text(localize_error(self.language, error)),
             ));
         }
 
-        self.core.applet.popup_container(content).into()
+        self.core
+            .applet
+            .popup_container(content.into_element())
+            .into()
     }
 
     fn subscription(&self) -> Subscription<Self::Message> {
@@ -1959,7 +2043,7 @@ impl AppModel {
 mod tests {
     use super::{
         BatteryLimit, BatteryStatus, KeyboardBacklight, KeyboardBacklightStatus, Language,
-        ProfileStatus, battery_limit_label, diagnostic_check_label, diagnostic_section_title,
+        ProfileStatus, charge_limit_tile_label, diagnostic_check_label, diagnostic_section_title,
         localize_error, parse_keyboard_backlight, parse_profile_info, preserve_battery_selection,
         preserve_keyboard_backlight_selection, profile_icon_svg,
         update_selected_keyboard_brightness, update_selected_percent,
@@ -2007,13 +2091,15 @@ mod tests {
     }
 
     #[test]
-    fn displays_one_hundred_as_disabled() {
+    fn charge_limit_tile_shows_current_percentage_without_battery_name() {
         assert_eq!(
-            battery_limit_label(100, Language::PortugueseBrazil),
-            "Desativado"
+            charge_limit_tile_label(90, Language::PortugueseBrazil),
+            "Limite de carga · 90%"
         );
-        assert_eq!(battery_limit_label(100, Language::English), "Disabled");
-        assert_eq!(battery_limit_label(85, Language::English), "85%");
+        assert_eq!(
+            charge_limit_tile_label(100, Language::English),
+            "Charge limit · 100%"
+        );
     }
 
     #[test]

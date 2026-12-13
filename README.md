@@ -67,27 +67,25 @@ dois segundos.
 
 O popup permite selecionar um perfil de energia entre as opções anunciadas pelo
 kernel. A troca pede autorização pelo PolicyKit, é confirmada pelo serviço de
-sistema e atualiza o ícone do painel. Para cada bateria compatível, o popup
-mostra o limite atual e o controle de ativar/desativar junto ao rótulo
-**Limite de carregamento**. O slider de 80% a 95% fica na linha abaixo, com o
-percentual selecionado visível ao lado. O nome da bateria aparece numa dica ao
-passar o mouse sobre o limite atual. Quando o limite está desligado, o slider
-fica esmaecido e não aceita alterações. A seleção só é enviada depois de
-pressionar **Aplicar**. O applet permanece sem privilégios e não escreve
-diretamente em `sysfs`.
+sistema e atualiza o ícone do painel. Os controles liga/desliga disponíveis
+aparecem como cartões arredondados em uma grade de duas colunas, com ícone e
+nome da função centralizados; a cor do cartão indica se o controle está ativo.
+Isso inclui ligar ao abrir a tampa (`power_on_lid_open`),
+bloquear câmera e microfone (`block_recording`), carregamento USB (`usb_charging`)
+e o limite de carga de cada bateria. Cada cartão só aparece quando o recurso é
+detectado; alterações protegidas são autorizadas pelo PolicyKit e confirmadas
+pelo serviço D-Bus no host.
 
-Quando o firmware oferece `power_on_lid_open`, o popup também mostra um
-interruptor para ligar o notebook ao abrir a tampa. A alteração é autorizada
-pelo PolicyKit e confirmada pelo serviço D-Bus no host.
+Para cada bateria compatível, o popup também mostra o limite atual e um slider
+de 80% a 95%, com o percentual selecionado ao lado. O cartão mostra o limite
+atual após o nome **Limite de carga**; o identificador da bateria aparece
+somente numa dica ao passar o mouse sobre o cartão.
+Quando o limite está desligado, o slider fica esmaecido e não aceita alterações.
+A seleção só é enviada depois de pressionar **Aplicar**. O applet permanece sem
+privilégios e não escreve diretamente em `sysfs`.
 
-Quando o firmware oferece `block_recording`, o popup também mostra um
-interruptor para bloquear ou permitir o acesso à câmera e ao microfone. O
-estado é atualizado pelo applet e a alteração é confirmada pelo serviço D-Bus.
-
-Quando disponível, `usb_charging` aparece como um interruptor separado para
-manter as portas USB alimentadas durante estados de baixo consumo ou com o
-notebook desligado. Esse controle não é exposto no Galaxy Book usado para
-desenvolver o applet.
+O controle `usb_charging` não é exposto no Galaxy Book usado para desenvolver
+o applet.
 
 Quando o LED `samsung-galaxybook::kbd_backlight` está disponível, o popup
 mostra o nível da luz do teclado e permite escolher a intensidade anunciada
